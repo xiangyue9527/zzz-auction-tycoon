@@ -1,0 +1,23 @@
+# Python 虚拟环境与缓存
+.venv310/
+__pycache__/
+*.pyc
+
+# 运行期产物（日志 / 收益表 / 调试截图）
+*.log
+收益统计*.csv
+debug_*.png
+
+# 说明书（非本项目产物，不随仓库分发）
+竞拍脚本.pdf
+
+# 真机调试脚手架（需要已提权的游戏，仅供本地开发使用）
+tools/mvp_test.py
+tools/live_rounds.py
+tools/smoke_click.py
+tools/focus_game.py
+tools/run_headless.py
+tools/管理员运行真机测试.bat
+
+# LibreOffice / WPS 打开 CSV 时产生
+.~lock.*

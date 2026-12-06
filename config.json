@@ -1,0 +1,116 @@
+{
+  "game_region": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ],
+  "game_process_names": [
+    "ZenlessZoneZero.exe"
+  ],
+  "points": {
+    "home_match": [
+      0.902,
+      0.953
+    ],
+    "match_ready": [
+      0.589,
+      0.733
+    ],
+    "phase_continue": [
+      0.858,
+      0.923
+    ],
+    "settlement_next": [
+      0.502,
+      0.82
+    ],
+    "venue_dazhong": [
+      0.256,
+      0.551
+    ],
+    "venue_xingui": [
+      0.499,
+      0.551
+    ],
+    "venue_fuhua": [
+      0.744,
+      0.551
+    ],
+    "final_minus_small": [
+      0.662,
+      0.727
+    ],
+    "final_plus_small": [
+      0.772,
+      0.728
+    ],
+    "final_plus_large": [
+      0.883,
+      0.729
+    ],
+    "final_confirm": [
+      0.858,
+      0.925
+    ],
+    "dialog_confirm": [
+      0.511,
+      0.583
+    ]
+  },
+  "ocr_min_confidence": 0.38,
+  "poll_interval_seconds": 1.0,
+  "match_confirm_timeout_seconds": 90,
+  "unknown_state_timeout_seconds": 18,
+  "settlement_stable_samples": 2,
+  "settlement_stable_diff_threshold": 4.0,
+  "settlement_max_wait_seconds": 60,
+  "click_delay_seconds": 0.25,
+  "click_hold_seconds": 0.12,
+  "debug_save_screenshots": true,
+  "run_count": 60,
+  "game_not_started_timeout_seconds": 8,
+  "match_retry_limit": 6,
+  "max_total_round_attempts": 60,
+  "bid": {
+    "enabled": true,
+    "venue": "fuhua",
+    "target": 3100000
+  },
+  "venues": {
+    "dazhong": {
+      "label": "大众场",
+      "base_price": null,
+      "step_small": 20000,
+      "step_large": 100000,
+      "entry_fee": 0,
+      "default_target": 150000
+    },
+    "xingui": {
+      "label": "新贵场",
+      "base_price": null,
+      "step_small": 250000,
+      "step_large": 1000000,
+      "entry_fee": 50000,
+      "default_target": 1250000
+    },
+    "fuhua": {
+      "label": "富豪场",
+      "base_price": 600000,
+      "step_small": 500000,
+      "step_large": 2000000,
+      "entry_fee": 100000,
+      "default_target": 3100000
+    }
+  },
+  "round_timeout_seconds": 1080,
+  "stall_timeout_seconds": 180,
+  "heartbeat_interval_seconds": 30,
+  "max_ocr_fail_streak": 3,
+  "bid_max_adjust_clicks": 6,
+  "neutral_cursor": [
+    0.5,
+    0.06
+  ],
+  "sample_images_dir": "图片"
+}
