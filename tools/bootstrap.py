@@ -21,6 +21,15 @@ import sys
 import time
 from pathlib import Path
 
+# 中文 Windows 控制台默认 GBK。子进程输出里可能出现 GBK 表示不了的字符
+# （我们用 errors="replace" 解码，会产生 U+FFFD），直接 print 会抛
+# UnicodeEncodeError 把整个引导程序带崩。这里统一改成"编不出来的替换掉"。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace")   # 保留原编码，只放宽错误处理
+    except Exception:
+        pass
+
 APP_DIR = Path(__file__).resolve().parents[1]
 LOG_PATH = APP_DIR / "install-log.txt"
 VENV_DIR = APP_DIR / ".venv310"
@@ -49,7 +58,14 @@ PIP_SOURCES = [
 
 def log(msg: str) -> None:
     line = f"[{time.strftime('%H:%M:%S')}] {msg}"
-    print(line, flush=True)
+    try:
+        print(line, flush=True)
+    except Exception:
+        # 兜底：宁可少显示也不能让日志把程序打死
+        try:
+            print(line.encode("ascii", "replace").decode("ascii"), flush=True)
+        except Exception:
+            pass
     try:
         with LOG_PATH.open("a", encoding="utf-8") as fh:
             fh.write(line + "\n")
@@ -99,6 +115,22 @@ def find_python() -> list[str] | None:
         if ver in ("(3, 8)", "(3, 9)", "(3, 10)", "(3, 11)", "(3, 12)"):
             return cmd
     return None
+
+
+def venv_usable(py: Path) -> bool:
+    """虚拟环境本身能不能跑。
+
+    .venv310 里的 python.exe 与 pyvenv.cfg 都写死了创建时的绝对路径，
+    所以整个文件夹被移动/改名、或项目私有 Python 被删掉之后，venv 就会失效。
+    这种情况必须重建，而不是当成"依赖缺失"去硬装。
+    """
+    if not py.exists():
+        return False
+    try:
+        return subprocess.run([str(py), "-c", "import sys"],
+                              capture_output=True, timeout=60).returncode == 0
+    except Exception:
+        return False
 
 
 def deps_ok(py: Path) -> bool:
@@ -183,7 +215,22 @@ def main() -> int:
             log("       请右键『启动脚本.bat』→ 以管理员身份运行。")
             return 2
 
-    # 建/用 venv
+    # 建/用 venv（先检查已有的能不能跑，避免移动过文件夹后一路报错）
+    if VENV_DIR.exists() and not venv_usable(VENV_PY):
+        log("虚拟环境已损坏（常见原因：整个文件夹被移动或改名、或 runtime\ 被删）。")
+        log("正在重建 .venv310 …")
+        try:
+            import shutil
+            shutil.rmtree(VENV_DIR, ignore_errors=True)
+        except Exception as exc:  # noqa: BLE001
+            log(f"[警告] 删除旧虚拟环境失败：{exc}")
+        if VENV_DIR.exists():
+            # rmtree(ignore_errors=True) 会静默跳过被占用的文件，
+            # 最常见原因是脚本自己还在跑（.venv310\Scripts\pythonw.exe 被锁）。
+            log("[错误] 旧的 .venv310 删不掉，通常是脚本实例还在运行。")
+            log("       请关闭所有本程序的窗口/后台进程后重试。")
+            return 6
+
     if not VENV_PY.exists():
         py = find_python()
         if not py:
