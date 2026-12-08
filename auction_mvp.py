@@ -54,6 +54,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "settlement_next": [0.502, 0.820],
         # 房间/网络异常弹窗的"确定"按钮（真机 new_bug_1207.png：OCR 中心 0.511, 0.583）
         "dialog_confirm": [0.511, 0.583],
+        # 竞拍成功后的「研究站仓库」遴选界面（真机 new_bug_1208.png：
+        # OCR 读到「前往仓库」cx=0.431 cy=0.770、「下一步」cx=0.590 cy=0.769）。
+        # 注意它与结算界面的 settlement_next(0.502,0.820) 不是同一个位置。
+        "stockroom_next": [0.591, 0.769],
         "venue_dazhong": [0.256, 0.551],
         "venue_xingui": [0.499, 0.551],
         "venue_fuhua": [0.744, 0.551],
@@ -296,6 +300,7 @@ STATE_LABELS = {
 STATE_LABELS["WAIT_GAME"] = "等待游戏前台"
 STATE_LABELS["ROOM_ERROR"] = "房间异常弹窗（需点确定）"
 STATE_LABELS["BID_REJECTED"] = "出价被拒弹窗（需点确定）"
+STATE_LABELS["STOCKROOM"] = "研究站仓库遴选（需点下一步）"
 
 
 def compact_text(text: str) -> str:
@@ -1127,6 +1132,12 @@ def classify_state(lines: list[OCRLine]) -> str:
                               "连接异常", "网络异常", "网络问题", "网络连接", "连接失败")
         if any(marker in all_joined for marker in room_error_markers):
             return "ROOM_ERROR"
+
+    # 竞拍成功后的「研究站仓库」遴选界面（真机 2026-12-08 new_bug_1208.png 观测）：
+    # 提示"非研究站所需物品已转化为竞拍硬币"，底部是「前往仓库 / 下一步」两个按钮。
+    # 只需点「下一步」继续；必须排在结算判定之前，因为该界面同样含"下一步"字样。
+    if any(k in all_joined for k in ("前往仓库", "研究站仓库", "研究站所需")):
+        return "STOCKROOM"
 
     # Result overlay: require both a result marker and a next-step label.
     # RapidOCR may garble stylized Chinese in the result card, but the yellow
@@ -2389,6 +2400,7 @@ class AutomationWorker(threading.Thread):
                     "RUSH_AUCTION": "不点击，等待抢拍阶段结束",
                     "FINAL_AUCTION": "不点击，不进行任何出价",
                     "SETTLEMENT": "应点击下一步跳过揭示，再等文本就绪（下一步+主位金额+徽章）后返回初始界面",
+                    "STOCKROOM": "应点击下一步（物品放入研究站仓库）",
                 }
                 self._ui(status=f"仅识别模式：{suggestions.get(frame.state, '暂不执行任何操作')}", state=STATE_LABELS.get(frame.state, frame.state))
                 self._sleep_interruptible(poll)
@@ -2456,6 +2468,21 @@ class AutomationWorker(threading.Thread):
                     self._try_bid(frame)
                 else:
                     self._ui(status="最终拍卖：已出价一次，不再重复，等待结算", state="最终拍卖（已出价）")
+                self._sleep_interruptible(poll)
+                continue
+
+            if frame.state == "STOCKROOM":
+                # 竞拍成功之后的遴选界面：点一次「下一步」即可继续。
+                # 用 last_phase_action 去重，避免每秒重复点击把后续界面点穿。
+                if self.last_phase_action != frame.state:
+                    self._click("stockroom_next", "研究站仓库：下一步（物品放入仓库）")
+                    self.last_phase_action = frame.state
+                    self.phase_action_started_at = now
+                elif self.phase_action_started_at and now - self.phase_action_started_at > 30:
+                    self._save_debug(frame.image, "stockroom_stuck")
+                    self.round_finished_reason = "研究站仓库界面点击下一步后超过 30 秒未变化"
+                    self._ui(status="研究站仓库界面点击下一步后超过 30 秒未变化，已中止本局",
+                             state="研究站仓库未推进")
                 self._sleep_interruptible(poll)
                 continue
 

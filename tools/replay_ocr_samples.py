@@ -37,6 +37,8 @@ EXPECTED = {
     # 2026-12-07 真机新增：房间/网络异常弹窗（房间出现问题，双端不一致 + 确定）
     "new_bug_1207.png": "ROOM_ERROR",
     "new_bug_1207-2.png": "BID_REJECTED",
+    # 2026-12-08 真机新增：竞拍成功后的「研究站仓库」遴选界面（前往仓库 / 下一步）
+    "new_bug_1208.png": "STOCKROOM",
 }
 
 # UI labels in the supplied 2560x1440 frames are used as button-center targets.

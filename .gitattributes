@@ -1,3 +1,11 @@
 *.bat text eol=crlf
 *.png binary
 *.pdf binary
+
+# 二进制文件：禁止换行转换（否则 .whl / .exe 会被改坏）
+*.exe binary
+*.dll binary
+*.whl binary
+*.zip binary
+*.jpg binary
+*.jpeg binary

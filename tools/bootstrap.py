@@ -26,6 +26,18 @@ LOG_PATH = APP_DIR / "install-log.txt"
 VENV_DIR = APP_DIR / ".venv310"
 VENV_PY = VENV_DIR / "Scripts" / "python.exe"
 WHEELHOUSE = APP_DIR / "wheelhouse"
+# 由 tools/get_python.ps1 下载的"项目私有"Python；零环境机器上就是它。
+def _runtime_python() -> Path | None:
+    """项目私有 Python：runtime\cpython-<ver>-<arch>-<os>-none\python.exe。
+    不保存路径到文本文件——项目目录可能含中文，文本文件编码会毁掉它。"""
+    for d in sorted((APP_DIR / "runtime").glob("cpython-*")):
+        exe = d / "python.exe"
+        if exe.exists():
+            return exe
+    return None
+
+
+RUNTIME_PY = _runtime_python()
 REQUIRED_MODULES = ("cv2", "numpy", "pyautogui", "keyboard", "mss", "PIL", "rapidocr_onnxruntime")
 
 PIP_SOURCES = [
@@ -67,8 +79,10 @@ def relaunch_as_admin() -> bool:
 
 
 def find_python() -> list[str] | None:
-    """找一个 3.8~3.12 的 Python（优先 py 启动器）。"""
+    """找一个 3.8~3.12 的 Python：先项目私有 runtime，再用系统 py 启动器。"""
     candidates: list[list[str]] = []
+    if RUNTIME_PY is not None:
+        candidates.append([str(RUNTIME_PY)])
     for ver in ("3.10", "3.11", "3.12", "3.9", "3.8"):
         candidates.append(["py", f"-{ver}"])
     candidates.append([sys.executable])
@@ -139,6 +153,7 @@ def diagnose() -> None:
         log("  [警告] 路径含空格，个别库可能出问题")
     log(f"  是否管理员      : {is_admin()}")
     log(f"  Python(引导用)  : {sys.executable} ({sys.version.split()[0]})")
+    log(f"  项目私有Python  : {RUNTIME_PY if RUNTIME_PY else '未安装'}")
     log(f"  虚拟环境存在    : {VENV_PY.exists()}")
     log(f"  离线依赖目录    : {WHEELHOUSE.is_dir()}")
     log("=" * 60)
@@ -156,21 +171,27 @@ def main() -> int:
     diagnose()
 
     if not is_admin():
-        if relaunch_as_admin():
+        if args.check:
+            # 体检不需要管理员权限：用户排查环境问题时不该被 UAC 拦住。
+            log("[提示] --check 体检模式不提权，仅打印诊断信息。")
+        elif relaunch_as_admin():
             log("已发起提权，本窗口可以关闭。")
             time.sleep(1.5)
             return 0
-        log("[错误] 没有管理员权限，脚本无法点击游戏（Windows UIPI 会拦截）。")
-        log("       请右键『启动脚本.bat』→ 以管理员身份运行。")
-        return 2
+        else:
+            log("[错误] 没有管理员权限，脚本无法点击游戏（Windows UIPI 会拦截）。")
+            log("       请右键『启动脚本.bat』→ 以管理员身份运行。")
+            return 2
 
     # 建/用 venv
     if not VENV_PY.exists():
         py = find_python()
         if not py:
             log("[错误] 没有找到可用的 Python（需要 3.8~3.12）。")
-            log("       请安装 Python 3.10：https://www.python.org/downloads/")
-            log("       安装时务必勾选『Add python.exe to PATH』，然后重新双击启动脚本。")
+            log("       启动脚本.bat 本应自动下载 runtime\python，但它没成功。")
+            log("       可手动执行：powershell -ExecutionPolicy Bypass -File tools\get_python.ps1")
+            log("       或安装 Python 3.10：https://www.python.org/downloads/")
+            log("       （安装时勾选『Add python.exe to PATH』，然后重新双击启动脚本）")
             return 3
         log(f"使用 {py} 创建虚拟环境 .venv310 …")
         if not run(py + ["-m", "venv", str(VENV_DIR)], "创建虚拟环境"):
